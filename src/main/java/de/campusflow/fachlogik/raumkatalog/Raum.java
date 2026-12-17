@@ -1,7 +1,13 @@
+
+
+
+
 package de.campusflow.fachlogik.raumkatalog;
 
 import java.time.Instant;
 import java.util.List;
+import jakarta.persistence.*;
+
 
 /**
  * Entitaet Raum (siehe Klassenentwurf Aufgabe C).
@@ -10,17 +16,40 @@ import java.util.List;
  * verlangt eine zeitlich begrenzte Sperrung mit Sperrzeitraum, kein
  * endgueltiges Loeschen.
  */
+
+@Entity
+@Table(name = "raeume")
+
 public class Raum {
 
-    private final String id;
+    @Id
+    private String id;
+
     private String name;
     private int kapazitaet;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+        name = "raum_ausstattung",
+        joinColumns = @JoinColumn(name = "raum_id")
+    )
+    @OrderColumn(name = "position")
+    @Column(name = "ausstattung")
     private List<String> ausstattung;
+
     private String kategorie;
     private String gebaeude;
+
+    @Enumerated(EnumType.STRING)
     private RaumStatus status;
+
     private Instant sperrVon;
     private Instant sperrBis;
+
+    protected Raum() {
+        // Fuer JPA erforderlich
+    }
+
 
     public Raum(String id, String name, int kapazitaet, List<String> ausstattung, String kategorie) {
         this(id, name, kapazitaet, ausstattung, kategorie, null);

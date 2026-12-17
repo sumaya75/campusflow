@@ -9,7 +9,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Repository;
 
 /** In-Memory-Implementierung, da laut Rahmenbedingungen keine eigene Datenspeicherung vorgesehen ist. */
-@Repository
 public class InMemoryRaumRepository implements RaumRepository {
 
     private final Map<String, Raum> raeume = new ConcurrentHashMap<>();
