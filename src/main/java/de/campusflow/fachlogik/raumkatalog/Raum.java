@@ -1,7 +1,20 @@
+
 package de.campusflow.fachlogik.raumkatalog;
 
 import java.time.Instant;
 import java.util.List;
+
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.Table;
 
 /**
  * Entitaet Raum (siehe Klassenentwurf Aufgabe C). Um EC-10 "Raum sperren"
@@ -9,17 +22,36 @@ import java.util.List;
  * raumSperren ersetzt: die Jira-Story verlangt eine zeitlich begrenzte Sperrung
  * mit Sperrzeitraum, kein endgueltiges Loeschen.
  */
+
+@Entity
+@Table(name = "raeume")
+
 public class Raum {
 
-	private final String id;
+	@Id
+	private String id;
+
 	private String name;
 	private int kapazitaet;
+
+	@ElementCollection(fetch = FetchType.EAGER)
+	@CollectionTable(name = "raum_ausstattung", joinColumns = @JoinColumn(name = "raum_id"))
+	@OrderColumn(name = "position")
+	@Column(name = "ausstattung")
 	private List<String> ausstattung;
+
 	private String kategorie;
 	private String gebaeude;
+
+	@Enumerated(EnumType.STRING)
 	private RaumStatus status;
+
 	private Instant sperrVon;
 	private Instant sperrBis;
+
+	protected Raum() {
+		// Fuer JPA erforderlich
+	}
 
 	public Raum(String id, String name, int kapazitaet, List<String> ausstattung, String kategorie) {
 		this(id, name, kapazitaet, ausstattung, kategorie, null);
