@@ -116,11 +116,25 @@ public class Raum {
     }
 
     public boolean istGesperrtAm(Instant zeitpunkt) {
+        if (status != RaumStatus.GESPERRT) {
+            return false;
+        }
+        if (sperrzeitraeume.isEmpty()
+                && (sperrVon == null || sperrBis == null)) {
+            return true;
+        }
         return getSperrzeitraeume().stream()
                 .anyMatch(s -> s.enthaelt(zeitpunkt));
     }
 
     public boolean istGesperrtImZeitraum(Instant von, Instant bis) {
+        if (status != RaumStatus.GESPERRT) {
+            return false;
+        }
+        if (sperrzeitraeume.isEmpty()
+                && (sperrVon == null || sperrBis == null)) {
+            return true;
+        }
         return getSperrzeitraeume().stream()
                 .anyMatch(s -> s.ueberlappt(von, bis));
     }
