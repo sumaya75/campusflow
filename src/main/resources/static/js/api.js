@@ -293,9 +293,31 @@ class CampusFlowApiClient {
       };
     }
 
+    const start = new Date(von || Date.now());
+    const end = new Date(bis || start.getTime() + 3650 * 86400000);
+
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || start >= end) {
+      throw {
+        status: 422,
+        code: "ZEITRAUM_UNGUELTIG",
+        nachricht: "Ungültiger Sperrzeitraum."
+      };
+    }
+
+    if (!room.sperrzeitraeume) {
+      room.sperrzeitraeume = room.sperrVon && room.sperrBis
+        ? [{von: room.sperrVon, bis: room.sperrBis}]
+        : [];
+    }
+
     room.status = "GESPERRT";
-    room.sperrVon = von || new Date().toISOString();
-    room.sperrBis = bis || new Date(Date.now() + 3650 * 86400000).toISOString();
+    room.sperrVon = start.toISOString();
+    room.sperrBis = end.toISOString();
+
+    room.sperrzeitraeume.push({
+      von: room.sperrVon,
+      bis: room.sperrBis
+    });
 
     // Automatische Stornierung aller aktiven Buchungen im Sperrzeitraum (EC-10)
     let canceledCount = 0;
@@ -354,6 +376,7 @@ class CampusFlowApiClient {
     room.status = "AKTIV";
     room.sperrVon = null;
     room.sperrBis = null;
+    room.sperrzeitraeume = [];
     saveMockStorage(db);
     return room;
   }
@@ -491,14 +514,6 @@ class CampusFlowApiClient {
       };
     }
 
-    if (room.status === "GESPERRT") {
-      throw {
-        status: 409,
-        code: "RAUM_GESPERRT",
-        nachricht: `Raum '${room.name}' ist aktuell gesperrt und kann nicht gebucht werden.`
-      };
-    }
-
     const start = new Date(buchungEingabe.von);
     const end = new Date(buchungEingabe.bis);
 
@@ -507,6 +522,25 @@ class CampusFlowApiClient {
         status: 422,
         code: "ZEITRAUM_UNGUELTIG",
         nachricht: "Ungültiger Zeitraum: Startzeitpunkt muss vor dem Endzeitpunkt liegen."
+      };
+    }
+
+    const sperren = room.sperrzeitraeume || (
+      room.sperrVon && room.sperrBis
+        ? [{von: room.sperrVon, bis: room.sperrBis}]
+        : []
+    );
+
+    const sperrKonflikt = sperren.some(sp =>
+      start < new Date(sp.bis) && end > new Date(sp.von)
+    );
+
+    if (sperrKonflikt ||
+        (room.status === "GESPERRT" && sperren.length === 0)) {
+      throw {
+        status: 409,
+        code: "RAUM_GESPERRT",
+        nachricht: "Raum ist im gewünschten Zeitraum gesperrt."
       };
     }
 
@@ -603,6 +637,43 @@ class CampusFlowApiClient {
     const booking = db.bookings[index];
     const neuesVon = aenderung.von || booking.von;
     const neuesBis = aenderung.bis || booking.bis;
+
+    const start = new Date(neuesVon);
+    const end = new Date(neuesBis);
+
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || start >= end) {
+      throw {
+        status: 422,
+        code: "ZEITRAUM_UNGUELTIG",
+        nachricht: "Ungültiger Buchungszeitraum."
+      };
+    }
+
+    const room = db.rooms.find(r => r.id === booking.raumId);
+
+    if (!room) {
+      throw {
+        status: 404,
+        code: "ROOM_NOT_FOUND",
+        nachricht: "Raum wurde nicht gefunden."
+      };
+    }
+
+    const sperren = room.sperrzeitraeume || (
+      room.sperrVon && room.sperrBis
+        ? [{von: room.sperrVon, bis: room.sperrBis}]
+        : []
+    );
+
+    if (sperren.some(sp =>
+        start < new Date(sp.bis) && end > new Date(sp.von)
+      ) || (room.status === "GESPERRT" && sperren.length === 0)) {
+      throw {
+        status: 409,
+        code: "RAUM_GESPERRT",
+        nachricht: "Raum ist im gewünschten Zeitraum gesperrt."
+      };
+    }
 
     const kollision = db.bookings.some(b =>
       b.id !== buchungId &&

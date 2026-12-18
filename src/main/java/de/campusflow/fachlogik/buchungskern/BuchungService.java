@@ -51,7 +51,7 @@ public class BuchungService {
         Raum raum = raumRepository.findeNachId(daten.raumId())
                 .orElseThrow(() -> new NichtGefundenFehler("Raum nicht gefunden: " + daten.raumId()));
 
-        if (raum.istGesperrtAm(daten.von()) || raum.istGesperrtAm(daten.bis())) {
+        if (raum.istGesperrtImZeitraum(daten.von(), daten.bis())) {
             throw new KonfliktFehler("Raum ist im gewuenschten Zeitraum gesperrt");
         }
 
@@ -91,7 +91,7 @@ public class BuchungService {
 
         Raum raum = raumRepository.findeNachId(buchung.getRaumId())
                 .orElseThrow(() -> new NichtGefundenFehler("Raum nicht gefunden: " + buchung.getRaumId()));
-        if (raum.istGesperrtAm(neuesVon) || raum.istGesperrtAm(neuesBis)) {
+        if (raum.istGesperrtImZeitraum(neuesVon, neuesBis)) {
             throw new KonfliktFehler("Raum ist im gewuenschten Zeitraum gesperrt");
         }
 

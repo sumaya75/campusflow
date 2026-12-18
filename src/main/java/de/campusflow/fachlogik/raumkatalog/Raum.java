@@ -1,11 +1,8 @@
-
-
-
-
 package de.campusflow.fachlogik.raumkatalog;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.ArrayList;
 import jakarta.persistence.*;
 
 
@@ -46,6 +43,14 @@ public class Raum {
     private Instant sperrVon;
     private Instant sperrBis;
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+        name = "raum_sperrzeitraeume",
+        joinColumns = @JoinColumn(name = "raum_id")
+    )
+    @OrderColumn(name = "position")
+    private List<Sperrzeitraum> sperrzeitraeume = new ArrayList<>();
+
     protected Raum() {
         // Fuer JPA erforderlich
     }
@@ -85,15 +90,21 @@ public class Raum {
     }
 
     /** EC-10: Raum sperren (optionaler Zeitraum, Standard: sofort & unbefristet). */
-    public void sperren(Instant von, Instant bis) {
+    public Sperrzeitraum sperren(Instant von, Instant bis) {
         Instant start = (von != null) ? von : Instant.now();
         Instant ende = (bis != null) ? bis : start.plus(3650, java.time.temporal.ChronoUnit.DAYS);
         if (!start.isBefore(ende)) {
             throw new IllegalArgumentException("Sperrzeitraum ungueltig: Start muss vor Ende liegen");
         }
+        Sperrzeitraum sperrzeitraum = new Sperrzeitraum(start, ende);
+        if (sperrzeitraeume.isEmpty()) {
+            sperrzeitraeume.addAll(getSperrzeitraeume());
+        }
+        sperrzeitraeume.add(sperrzeitraum);
         this.status = RaumStatus.GESPERRT;
         this.sperrVon = start;
         this.sperrBis = ende;
+        return sperrzeitraum;
     }
 
     /** Raum wieder freigeben (entsperren). */
@@ -101,19 +112,26 @@ public class Raum {
         this.status = RaumStatus.AKTIV;
         this.sperrVon = null;
         this.sperrBis = null;
+        this.sperrzeitraeume.clear();
     }
 
     public boolean istGesperrtAm(Instant zeitpunkt) {
-        if (status != RaumStatus.GESPERRT) {
-            return false;
+        return getSperrzeitraeume().stream()
+                .anyMatch(s -> s.enthaelt(zeitpunkt));
+    }
+
+    public boolean istGesperrtImZeitraum(Instant von, Instant bis) {
+        return getSperrzeitraeume().stream()
+                .anyMatch(s -> s.ueberlappt(von, bis));
+    }
+
+    public List<Sperrzeitraum> getSperrzeitraeume() {
+        if (sperrzeitraeume.isEmpty()
+                && status == RaumStatus.GESPERRT
+                && sperrVon != null && sperrBis != null) {
+            return List.of(new Sperrzeitraum(sperrVon, sperrBis));
         }
-        if (sperrVon == null && sperrBis == null) {
-            return true;
-        }
-        if (sperrVon != null && sperrBis != null) {
-            return !zeitpunkt.isBefore(sperrVon) && zeitpunkt.isBefore(sperrBis);
-        }
-        return true;
+        return List.copyOf(sperrzeitraeume);
     }
 
     public String getId() { return id; }
