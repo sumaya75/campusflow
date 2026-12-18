@@ -9,6 +9,7 @@ import de.campusflow.fachlogik.buchungskern.BuchungDaten;
 import de.campusflow.fachlogik.buchungskern.BuchungService;
 import de.campusflow.fachlogik.buchungskern.BuchungStatus;
 import de.campusflow.fachlogik.gemeinsam.BerechtigungsFehler;
+import de.campusflow.fachlogik.gemeinsam.KonfliktFehler;
 import de.campusflow.fachlogik.zugangskontrolle.BerechtigungsPruefer;
 import de.campusflow.fachlogik.zugangskontrolle.Nutzer;
 import de.campusflow.fachlogik.zugangskontrolle.Rolle;
@@ -57,7 +58,7 @@ class RaumSperrungUndLoeschungTest {
             @Override public void raumGesperrt(Raum raum) {}
         };
 
-        raumKatalogService = new RaumKatalogService(raumRepo, facilityAdapter, pruefer, eventPublisher);
+        raumKatalogService = new RaumKatalogService(raumRepo, facilityAdapter, pruefer, eventPublisher, buchungRepo);
 
         admin = new Nutzer("n-admin", "admin01", "Admin Lukas", Set.of(Rolle.ADMIN));
         student = new Nutzer("n-stud", "stud01", "Student Anna", Set.of(Rolle.STUDENT));
@@ -91,27 +92,66 @@ class RaumSperrungUndLoeschungTest {
     }
 
     @Test
-    @DisplayName("EC-2: Raum löschen storniert automatisch alle zugehörigen Buchungen")
-    void raumLoeschen_storniertZugehoerigeBuchungenAutomatisch() {
-        // 1. Raum anlegen
+    @DisplayName("SP-27: Raum mit aktiven Buchungen darf nicht geloescht werden")
+    void raumLoeschenMitAktivenBuchungenAbgelehnt() {
         Raum raum = raumKatalogService.raumAnlegen(
-                new RaumDaten("Labor B12", 20, List.of("PCs"), "Labor", null), admin);
+                new RaumDaten("TEST-SP27", 20, List.of(),
+                        "Seminarraum", null), admin);
 
-        // 2. Zwei Buchungen anlegen
-        Instant t1 = Instant.now().plus(1, ChronoUnit.DAYS);
-        Instant t2 = Instant.now().plus(2, ChronoUnit.DAYS);
-        Buchung b1 = buchungService.buchungAnlegen(new BuchungDaten(raum.getId(), t1, t1.plus(2, ChronoUnit.HOURS), "Übung 1"), student);
-        Buchung b2 = buchungService.buchungAnlegen(new BuchungDaten(raum.getId(), t2, t2.plus(2, ChronoUnit.HOURS), "Übung 2"), student);
+        Instant start = Instant.now().plus(1, ChronoUnit.DAYS);
+        Instant ende = start.plus(1, ChronoUnit.HOURS);
 
-        // 3. Admin löscht den Raum
-        raumKatalogService.raumLoeschen(raum.getId(), admin);
+        Buchung buchung = buchungService.buchungAnlegen(
+                new BuchungDaten(raum.getId(), start, ende,
+                        "SP-27"), student);
 
-        // 4. Raum ist gelöscht
+        assertThrows(KonfliktFehler.class, () ->
+                raumKatalogService.raumLoeschen(raum.getId(), admin));
+
+        assertTrue(raumRepo.findeNachId(raum.getId()).isPresent());
+        assertEquals(BuchungStatus.GEPLANT,
+                buchungService.getBuchung(buchung.getId()).getStatus());
+    }
+
+    @Test
+    @DisplayName("SP-27: Raum nach Sperrung und Stornierung loeschbar")
+    void raumNachSperrungLoeschbar() {
+        Raum raum = raumKatalogService.raumAnlegen(
+                new RaumDaten("TEST-SP27", 20, List.of(),
+                        "Seminarraum", null), admin);
+
+        Instant start = Instant.now().plus(1, ChronoUnit.DAYS);
+        Instant ende = start.plus(1, ChronoUnit.HOURS);
+
+        Buchung buchung = buchungService.buchungAnlegen(
+                new BuchungDaten(raum.getId(), start, ende,
+                        "SP-27"), student);
+
+        raumKatalogService.raumSperren(
+                raum.getId(), start, ende, admin);
+
+        assertEquals(BuchungStatus.STORNIERT,
+                buchungService.getBuchung(buchung.getId()).getStatus());
+
+        assertDoesNotThrow(() ->
+                raumKatalogService.raumLoeschen(raum.getId(), admin));
+
         assertTrue(raumRepo.findeNachId(raum.getId()).isEmpty());
+        assertEquals(BuchungStatus.STORNIERT,
+                buchungService.getBuchung(buchung.getId()).getStatus());
+    }
 
-        // 5. Buchungen wurden automatisch auf STORNIERT gesetzt
-        assertEquals(BuchungStatus.STORNIERT, buchungService.getBuchung(b1.getId()).getStatus());
-        assertEquals(BuchungStatus.STORNIERT, buchungService.getBuchung(b2.getId()).getStatus());
+    @Test
+    @DisplayName("SP-27: Raum ohne Buchungen kann geloescht werden")
+    void raumOhneBuchungenLoeschbar() {
+        Raum raum = raumKatalogService.raumAnlegen(
+                new RaumDaten("TEST-SP27", 20, List.of(),
+                        "Seminarraum", null), admin);
+
+        assertDoesNotThrow(() ->
+                raumKatalogService.raumLoeschen(raum.getId(), admin));
+
+        assertTrue(raumRepo.findeNachId(raum.getId()).isEmpty());
     }
 
     @Test
