@@ -74,11 +74,11 @@ public class RaumKatalogService {
         }
         Raum raum = raumRepository.findeNachId(raumId)
                 .orElseThrow(() -> new NichtGefundenFehler("Raum nicht gefunden: " + raumId));
-        raum.sperren(von, bis);
+        Sperrzeitraum neueSperre = raum.sperren(von, bis);
         raumRepository.speichern(raum);
         facilityAdapter.raumGesperrt(raum);
         if (eventPublisher != null) {
-            eventPublisher.publishEvent(new RaumGesperrtEvent(raumId, raum.getSperrVon(), raum.getSperrBis()));
+            eventPublisher.publishEvent(new RaumGesperrtEvent(raumId, neueSperre.getVon(), neueSperre.getBis()));
         }
         return raum;
     }

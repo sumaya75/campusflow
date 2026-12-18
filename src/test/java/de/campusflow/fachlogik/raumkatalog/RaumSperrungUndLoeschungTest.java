@@ -139,4 +139,104 @@ class RaumSperrungUndLoeschungTest {
 
         assertTrue(ex.getMessage().contains("Kapazitaet muss mindestens 1 sein") || ex.getMessage().contains("-5"));
     }
+
+    @Test
+    @DisplayName("SP-24: A101 kann mehrere Sperrzeitraeume haben")
+    void mehrereSperrzeitraeume() {
+        Raum raum = raumKatalogService.raumAnlegen(
+                new RaumDaten("A101", 30, List.of(),
+                        "Seminarraum", null), admin);
+
+        Instant april = Instant.parse("2027-04-01T08:00:00Z");
+        Instant juni = Instant.parse("2027-06-01T08:00:00Z");
+
+        raumKatalogService.raumSperren(
+                raum.getId(), april,
+                april.plus(1, ChronoUnit.HOURS), admin);
+
+        raumKatalogService.raumSperren(
+                raum.getId(), juni,
+                juni.plus(1, ChronoUnit.HOURS), admin);
+
+        Raum gespeichert = raumKatalogService.getRaum(raum.getId());
+
+        assertEquals(2, gespeichert.getSperrzeitraeume().size());
+    }
+
+    @Test
+    @DisplayName("SP-24: Neue Sperrung ueberschreibt alte Sperrung nicht")
+    void bestehendeSperrungBleibtErhalten() {
+        Raum raum = raumKatalogService.raumAnlegen(
+                new RaumDaten("A101", 30, List.of(),
+                        "Seminarraum", null), admin);
+
+        Instant april = Instant.parse("2027-04-01T08:00:00Z");
+        Instant juni = Instant.parse("2027-06-01T08:00:00Z");
+
+        raum.sperren(april, april.plus(1, ChronoUnit.HOURS));
+        raum.sperren(juni, juni.plus(1, ChronoUnit.HOURS));
+
+        assertEquals(april, raum.getSperrzeitraeume().get(0).getVon());
+        assertEquals(april.plus(1, ChronoUnit.HOURS),
+                raum.getSperrzeitraeume().get(0).getBis());
+
+        assertEquals(juni, raum.getSperrzeitraeume().get(1).getVon());
+        assertEquals(juni.plus(1, ChronoUnit.HOURS),
+                raum.getSperrzeitraeume().get(1).getBis());
+    }
+
+    @Test
+    @DisplayName("SP-24: Raum bleibt zwischen Sperrzeitraeumen buchbar")
+    void buchbarZwischenSperrzeitraeumen() {
+        Raum raum = raumKatalogService.raumAnlegen(
+                new RaumDaten("A101", 30, List.of(),
+                        "Seminarraum", null), admin);
+
+        Instant april = Instant.parse("2027-04-01T08:00:00Z");
+        Instant mai = Instant.parse("2027-05-01T08:00:00Z");
+        Instant juni = Instant.parse("2027-06-01T08:00:00Z");
+
+        raumKatalogService.raumSperren(
+                raum.getId(), april,
+                april.plus(1, ChronoUnit.HOURS), admin);
+
+        raumKatalogService.raumSperren(
+                raum.getId(), juni,
+                juni.plus(1, ChronoUnit.HOURS), admin);
+
+        assertTrue(raum.istGesperrtImZeitraum(
+                april, april.plus(1, ChronoUnit.HOURS)));
+
+        assertTrue(raum.istGesperrtImZeitraum(
+                juni, juni.plus(1, ChronoUnit.HOURS)));
+
+        assertFalse(raum.istGesperrtImZeitraum(
+                mai, mai.plus(1, ChronoUnit.HOURS)));
+
+        Buchung buchung = buchungService.buchungAnlegen(
+                new BuchungDaten(raum.getId(), mai,
+                        mai.plus(1, ChronoUnit.HOURS), "SP-24"), student);
+
+        assertEquals(BuchungStatus.GEPLANT, buchung.getStatus());
+    }
+
+    @Test
+    @DisplayName("SP-24: Entsperren entfernt alle Sperrzeitraeume")
+    void alleSperrungenAufheben() {
+        Raum raum = raumKatalogService.raumAnlegen(
+                new RaumDaten("A101", 30, List.of(),
+                        "Seminarraum", null), admin);
+
+        Instant april = Instant.parse("2027-04-01T08:00:00Z");
+        Instant juni = Instant.parse("2027-06-01T08:00:00Z");
+
+        raum.sperren(april, april.plus(1, ChronoUnit.HOURS));
+        raum.sperren(juni, juni.plus(1, ChronoUnit.HOURS));
+
+        raum.entsperren();
+
+        assertTrue(raum.getSperrzeitraeume().isEmpty());
+        assertEquals(RaumStatus.AKTIV, raum.getStatus());
+    }
+
 }

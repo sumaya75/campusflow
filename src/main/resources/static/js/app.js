@@ -296,7 +296,16 @@ function renderRooms(rooms) {
   grid.innerHTML = rooms.map(room => {
     const isAktiv = room.status === "AKTIV";
     const statusClass = isAktiv ? "aktiv" : "gesperrt";
-    const statusText = isAktiv ? "Aktiv / Buchbar" : "Gesperrt";
+    const statusText = isAktiv ? "Aktiv / Buchbar" : "Mit Sperrzeiten";
+    const sperren = room.sperrzeitraeume || (
+      room.sperrVon && room.sperrBis
+        ? [{von: room.sperrVon, bis: room.sperrBis}]
+        : []
+    );
+    const sperrListe = sperren.map(sp =>
+      `<div>${escapeHtml(new Date(sp.von).toLocaleString("de-DE"))}
+      – ${escapeHtml(new Date(sp.bis).toLocaleString("de-DE"))}</div>`
+    ).join("");
 
     const tags = (room.ausstattung || []).map(t => `<span class="tag-badge">${escapeHtml(t)}</span>`).join("");
 
@@ -315,6 +324,12 @@ function renderRooms(rooms) {
           </div>
 
           <div class="room-details">
+            ${sperren.length ? `
+              <div style="margin-bottom: 0.6rem; font-size: 0.8rem;">
+                <strong>Sperrzeiträume (${sperren.length})</strong>
+                ${sperrListe}
+              </div>
+            ` : ''}
             <div class="room-meta-row">
               <span>Kategorie</span>
               <span class="room-meta-val">${escapeHtml(room.kategorie || "Standard")}</span>
@@ -331,7 +346,7 @@ function renderRooms(rooms) {
         </div>
 
         <div class="room-card-actions">
-          ${isAktiv ? `
+          ${(isAktiv || sperren.length > 0) ? `
             <button class="btn btn-primary btn-sm" onclick="openBookingModalForRoom('${room.id}', '${escapeHtml(room.name)}')">
               📅 Buchen
             </button>
@@ -346,9 +361,14 @@ function renderRooms(rooms) {
               <button class="btn btn-secondary btn-sm" title="Bearbeiten" onclick="openEditRoomModal('${room.id}')">
                 ✏️
               </button>
-              <button class="btn btn-secondary btn-sm" title="${isAktiv ? 'Sperren' : 'Entsperren'}" onclick="toggleRoomLock('${room.id}', '${room.status}')">
-                ${isAktiv ? '🔒' : '🔓'}
+              <button class="btn btn-secondary btn-sm" title="Sperrung hinzufügen" onclick="openLockRoomModal('${room.id}')">
+                🔒 +
               </button>
+              ${!isAktiv ? `
+                <button class="btn btn-secondary btn-sm" title="Alle Sperrungen aufheben" onclick="toggleRoomLock('${room.id}', '${room.status}')">
+                  🔓
+                </button>
+              ` : ''}
               <button class="btn btn-secondary btn-sm" title="Löschen" onclick="confirmDeleteRoom('${room.id}', '${escapeHtml(room.name)}')">
                 🗑️
               </button>
@@ -404,6 +424,7 @@ async function toggleRoomLock(roomId, currentStatus) {
     openLockRoomModal(roomId);
   } else {
     try {
+      if (!window.confirm("Möchten Sie alle Sperrzeiträume dieses Raums aufheben?")) return;
       await window.api.entsperreRaum(roomId);
       showToast("success", "Raum entsperrt", "Der Raum ist ab sofort wieder für Buchungen verfügbar.", 200);
       loadRooms();
@@ -600,7 +621,11 @@ function renderBookings(bookings, roomsMap) {
 async function openBookingModalForRoom(roomId = null, roomName = null) {
   const select = document.getElementById("booking-room-select");
   if (select) {
-    const rooms = await window.api.getRaeume({ status: "AKTIV" });
+    const rooms = (await window.api.getRaeume({})).filter(r =>
+      r.status === "AKTIV" ||
+      (r.sperrzeitraeume || []).length > 0 ||
+      (r.sperrVon && r.sperrBis)
+    );
     select.innerHTML = rooms.map(r => `
       <option value="${r.id}" ${r.id === roomId ? 'selected' : ''}>
         ${escapeHtml(r.name)} (${r.kapazitaet} Plätze, ${escapeHtml(r.gebaeude)})
