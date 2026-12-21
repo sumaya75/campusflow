@@ -5,6 +5,7 @@ import de.campusflow.datenhaltung.buchungskern.InMemoryBuchungRepository;
 import de.campusflow.datenhaltung.raumkatalog.FacilityAdapter;
 import de.campusflow.datenhaltung.raumkatalog.InMemoryRaumRepository;
 import de.campusflow.fachlogik.buchungskern.Buchung;
+import de.campusflow.fachlogik.buchungskern.BuchungAenderung;
 import de.campusflow.fachlogik.buchungskern.BuchungDaten;
 import de.campusflow.fachlogik.buchungskern.BuchungService;
 import de.campusflow.fachlogik.buchungskern.BuchungStatus;
@@ -109,8 +110,11 @@ class RaumSperrungUndLoeschungTest {
                 raumKatalogService.raumLoeschen(raum.getId(), admin));
 
         assertTrue(raumRepo.findeNachId(raum.getId()).isPresent());
-        assertEquals(BuchungStatus.GEPLANT,
-                buchungService.getBuchung(buchung.getId()).getStatus());
+        Buchung erhalten = buchungService.getBuchung(buchung.getId());
+        assertEquals(BuchungStatus.GEPLANT, erhalten.getStatus());
+        assertEquals(start, erhalten.getVon());
+        assertEquals(ende, erhalten.getBis());
+        assertEquals("SP-27", erhalten.getZweck());
     }
 
     @Test
@@ -279,4 +283,50 @@ class RaumSperrungUndLoeschungTest {
         assertEquals(RaumStatus.AKTIV, raum.getStatus());
     }
 
+
+    private Raum testRaum(String name, int kapazitaet) {
+        return raumKatalogService.raumAnlegen(
+                new RaumDaten(name, kapazitaet, List.of(), "Seminarraum", null), admin);
+    }
+
+    @Test
+    @DisplayName("SP-23: Neue Buchung umschließt die Sperre vollständig")
+    void neueBuchungUmschliesstSperre() {
+        String id = testRaum("A101", 30).getId();
+        Instant ab = Instant.now().plus(1, ChronoUnit.DAYS);
+        raumKatalogService.raumSperren(id, ab, ab.plusSeconds(3600), admin);
+        BuchungDaten daten = new BuchungDaten(id, ab.minusSeconds(7200), ab.plusSeconds(28800), "Seminar");
+        assertThrows(KonfliktFehler.class, () -> buchungService.buchungAnlegen(daten, student));
+        assertTrue(buchungService.getAlleBuchungen().isEmpty());
+    }
+
+    @Test
+    @DisplayName("SP-23: Abgelehnte Änderung lässt die Buchung unverändert")
+    void geaenderteBuchungUmschliesstSperre() {
+        String id = testRaum("A101", 30).getId();
+        Instant ab = Instant.now().plus(1, ChronoUnit.DAYS);
+        raumKatalogService.raumSperren(id, ab, ab.plusSeconds(3600), admin);
+        Instant von = ab.plusSeconds(7200);
+        Instant bis = ab.plusSeconds(10800);
+        Buchung original = buchungService.buchungAnlegen(new BuchungDaten(id, von, bis, "Seminar"), student);
+        BuchungAenderung neu = new BuchungAenderung(ab.minusSeconds(7200), ab.plusSeconds(28800));
+        assertThrows(KonfliktFehler.class, () -> buchungService.buchungAendern(original.getId(), neu, student));
+        Buchung erhalten = buchungService.getBuchung(original.getId());
+        assertEquals(von, erhalten.getVon());
+        assertEquals(bis, erhalten.getBis());
+        assertEquals(BuchungStatus.GEPLANT, erhalten.getStatus());
+        assertEquals("Seminar", erhalten.getZweck());
+    }
+
+    @Test
+    @DisplayName("SP-48: Mindestens 20 Plätze schließt genau 20 ein")
+    void kapazitaetsgrenzeIstInklusiv() {
+        testRaum("A019", 19);
+        Raum genau = testRaum("A020", 20);
+        Raum mehr = testRaum("A021", 21);
+        List<Raum> treffer = raumKatalogService.getRaeume(new RaumFilter(null, null, 20, null));
+        assertEquals(2, treffer.size());
+        assertEquals(Set.of(genau.getId(), mehr.getId()),
+                Set.of(treffer.get(0).getId(), treffer.get(1).getId()));
+    }
 }
