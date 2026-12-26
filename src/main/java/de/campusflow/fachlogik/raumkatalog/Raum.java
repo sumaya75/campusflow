@@ -61,6 +61,11 @@ public class Raum {
     }
 
     public Raum(String id, String name, int kapazitaet, List<String> ausstattung, String kategorie, String gebaeude) {
+        this(id, name, kapazitaet, ausstattung, kategorie, gebaeude, RaumStatus.AKTIV);
+    }
+
+    public Raum(String id, String name, int kapazitaet, List<String> ausstattung, String kategorie,
+            String gebaeude, RaumStatus status) {
         pruefeInvarianten(name, kapazitaet);
         this.id = id;
         this.name = name;
@@ -68,7 +73,7 @@ public class Raum {
         this.ausstattung = ausstattung;
         this.kategorie = kategorie;
         this.gebaeude = gebaeude;
-        this.status = RaumStatus.AKTIV;
+        this.status = status;
     }
 
     private static void pruefeInvarianten(String name, int kapazitaet) {
