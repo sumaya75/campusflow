@@ -7,10 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.stereotype.Repository;
 
 /** In-Memory-Implementierung, da laut Rahmenbedingungen keine eigene Datenspeicherung vorgesehen ist. */
-@Repository
 public class InMemoryBuchungRepository implements BuchungRepository {
 
     private final Map<String, Buchung> buchungen = new ConcurrentHashMap<>();

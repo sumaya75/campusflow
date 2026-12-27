@@ -1,17 +1,30 @@
 package de.campusflow.fachlogik.buchungskern;
 
 import java.time.Instant;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
-/** Entitaet Buchung. Noch nicht auf Klassenebene wie Raumkatalog entworfen -- direkt aus EC-3-Stories abgeleitet. */
+/** JPA-persistierte Entitaet Buchung. */
+@Entity
+@Table(name = "buchungen")
 public class Buchung {
 
-    private final String id;
-    private final String raumId;
-    private final String nutzerId;
+    @Id
+    private String id;
+    private String raumId;
+    private String nutzerId;
     private Instant von;
     private Instant bis;
-    private final String zweck;
+    private String zweck;
+    @Enumerated(EnumType.STRING)
     private BuchungStatus status;
+
+    protected Buchung() {
+        // Fuer JPA erforderlich
+    }
 
     public Buchung(String id, String raumId, String nutzerId, Instant von, Instant bis, String zweck) {
         pruefeZeitraum(von, bis);
