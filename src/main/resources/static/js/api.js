@@ -17,6 +17,22 @@ class CampusFlowApiClient {
     }
   }
 
+  async validateSession() {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+
+    try {
+      const res = await fetch(`${this.baseUrl}/buchungen/meine`, {
+        headers: this.getHeaders(),
+        cache: "no-store",
+        signal: controller.signal
+      });
+      return res.status;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   saveSession() {
     if (this.token) safeSetItem("campusflow_jwt_token", this.token);
     else safeRemoveItem("campusflow_jwt_token");
@@ -764,7 +780,7 @@ class CampusFlowApiClient {
           return { ...data, user: this.currentUser };
         } else {
           // Echter Fehler vom Backend (401 oder 403)
-          throw await this.handleError(res);
+          throw await this.handleError(res, true);
         }
       } catch (err) {
         // Falls echter Fehler vom Backend (hat status) -> werfen!
@@ -916,7 +932,7 @@ class CampusFlowApiClient {
   // ---------- Hilfsfunktionen ---------------
   // ==========================================
 
-  async handleError(res) {
+  async handleError(res, isLogin = false) {
     let errBody = {};
     try {
       errBody = await res.json();
@@ -931,7 +947,12 @@ class CampusFlowApiClient {
     };
 
     // Automatisches Abmelden bei ungültigem / abgelaufenem Token (z.B. nach Server-Neustart)
-    if (res.status === 403 && (err.nachricht.includes("Nicht angemeldet") || err.nachricht.includes("Token abgelaufen") || err.nachricht.includes("Authorization-Header"))) {
+    const expiredSession = res.status === 403 &&
+      (err.nachricht.includes("Nicht angemeldet") ||
+       err.nachricht.includes("Token abgelaufen") ||
+       err.nachricht.includes("Authorization-Header"));
+
+    if (!isLogin && (res.status === 401 || expiredSession)) {
       this.logout();
       if (typeof checkAuthGateState === "function") {
         checkAuthGateState();

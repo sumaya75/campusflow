@@ -3,16 +3,38 @@
  * Steuerung der Views, Formulare, Dialoge, Toast-Meldungen und Demo-Präsentation
  */
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
+  document.getElementById("app-container")?.classList.add("hidden");
+  document.getElementById("auth-gate-screen")?.classList.add("hidden");
   initNavigation();
-  initUserSessionUI();
   initFilters();
   initModals();
   initDemoActions();
 
   // Prüfen, ob bereits angemeldet
+  const previousMode = window.api.mode;
+  await checkApiStatus();
+
+  if (previousMode !== window.api.mode ||
+      !window.api.token || !window.api.currentUser) {
+    window.api.logout();
+  } else if (window.api.mode === "live") {
+    try {
+      const status = await window.api.validateSession();
+      if (status !== 200) {
+        window.api.logout();
+        showToast("warning", "Anmeldung erforderlich",
+          "Die Sitzung konnte nicht bestätigt werden. Bitte melde dich erneut an.", status);
+      }
+    } catch (err) {
+      window.api.logout();
+      showToast("warning", "Anmeldung erforderlich",
+        "Die Sitzung konnte nicht überprüft werden. Bitte melde dich erneut an.");
+    }
+  }
+
+  initUserSessionUI();
   checkAuthGateState();
-  checkApiStatus();
 });
 
 // ==========================================
@@ -88,6 +110,7 @@ function switchView(viewId) {
 // ==========================================
 
 function checkAuthGateState() {
+  updateUserDisplay();
   const gateScreen = document.getElementById("auth-gate-screen");
   const appContainer = document.getElementById("app-container");
 
@@ -167,8 +190,15 @@ function updateUserDisplay() {
     if (nameEl) nameEl.textContent = "Nicht angemeldet";
     if (roleEl) roleEl.textContent = "Gast";
     if (avatarEl) avatarEl.textContent = "?";
+    document.querySelectorAll(".admin-only").forEach(el => {
+      el.style.display = "none";
+    });
+    const createRoomBtn = document.getElementById("btn-create-room");
+    if (createRoomBtn) createRoomBtn.style.display = "none";
     return;
   }
+
+  if (nameEl) nameEl.textContent = user.name || user.uniKennung || "Nutzer";
 
   const firstRole = user.rollen && user.rollen[0];
   const mainRole = firstRole ? (typeof firstRole === "string" ? firstRole : firstRole.name) : "NUTZER";
