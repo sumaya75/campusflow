@@ -131,32 +131,83 @@ paths:
 
     delete:
       tags: [Raumkatalog]
-      summary: Raum löschen (RaumKatalogService.raumLoeschen)
+      summary: Raumloeschung unterbunden (SP-92)
+      description: >
+        Die Raumloeschung ist fuer die bestehende Rolle ADMIN
+        unabhaengig vom Buchungsstatus nicht erlaubt.
+        Raeume, Buchungen und Sperrzeiten bleiben unveraendert.
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/RaumId"
       responses:
-        "204":
-          description: Raum wurde gelöscht
         "403":
-          description: Berechtigung verweigert
+          description: Raumloeschung nicht erlaubt
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Fehler" }
-        "404":
-          description: Raum nicht gefunden
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Fehler" }
-        "409":
-          description: >
-            Raum kann nicht gelöscht werden, da noch aktive Buchungen bestehen
-            (offene EC-2-Frage, siehe Epic-Liste)
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Fehler" }
+              example:
+                code: BERECHTIGUNG_VERWEIGERT
+                nachricht: Das Loeschen von Raeumen ist nicht erlaubt
 
   # ---------- Buchungskern (EC-3) — Annahme, noch kein Klassenentwurf vorhanden ----------
+
+  /raeume/{raumId}/sperren:
+    post:
+      tags: [Raumkatalog]
+      summary: Raum sperren
+      description: >
+        Legt einen Sperrzeitraum fuer den Raum an.
+        Erfordert die Berechtigung RAUM_SPERREN.
+        Konfligierende Buchungen koennen storniert werden.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/RaumId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                von: { type: string, format: date-time }
+                bis: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Raum erfolgreich gesperrt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Raum" }
+        "401":
+          description: Ungueltige oder abgelaufene Sitzung
+        "403":
+          description: Keine Berechtigung
+        "404":
+          description: Raum nicht gefunden
+        "422":
+          description: Ungueltige Sperrdaten
+
+  /raeume/{raumId}/entsperren:
+    post:
+      tags: [Raumkatalog]
+      summary: Raum entsperren
+      description: >
+        Hebt die Sperrung des Raums auf.
+        Erfordert die Berechtigung RAUM_SPERREN.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/RaumId"
+      responses:
+        "200":
+          description: Raum erfolgreich entsperrt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Raum" }
+        "401":
+          description: Ungueltige oder abgelaufene Sitzung
+        "403":
+          description: Keine Berechtigung
+        "404":
+          description: Raum nicht gefunden
 
   /buchungen:
     get:
@@ -192,6 +243,11 @@ paths:
     post:
       tags: [Buchungskern]
       summary: Buchung anlegen
+      description: >
+        Die Mindestbuchungsdauer beträgt 30 Minuten.
+        Der Buchungsbeginn muss mindestens eine Stunde und
+        darf maximal sechs Kalendermonate in der Zukunft liegen.
+        Der Buchungshorizont wird in der Zeitzone Europe/Berlin berechnet.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -210,10 +266,29 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Fehler" }
         "422":
-          description: Buchungsdaten ungültig (z. B. Vorlauf-/Mengenlimit überschritten)
+          description: Buchungsdaten ungültig oder Buchungsregeln verletzt (UNGUELTIGE_DATEN)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Fehler" }
+
+  /buchungen/meine:
+    get:
+      tags: [Buchungskern]
+      summary: Eigene Buchungen auflisten
+      description: >
+        Gibt die Buchungen des angemeldeten Nutzers zurueck.
+        Die Nutzer-ID wird aus der Sitzung ermittelt.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Liste der eigenen Buchungen
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Buchung" }
+        "401":
+          description: Ungueltige oder abgelaufene Sitzung
 
   /buchungen/{buchungId}:
     get:
@@ -236,6 +311,13 @@ paths:
     patch:
       tags: [Buchungskern]
       summary: Buchung ändern (z. B. Zeitraum verschieben)
+      description: >
+        Die Mindestbuchungsdauer beträgt 30 Minuten.
+        Der Buchungsbeginn muss mindestens eine Stunde und
+        darf maximal sechs Kalendermonate in der Zukunft liegen.
+        Der Buchungshorizont wird in der Zeitzone Europe/Berlin berechnet.
+        Nicht angegebene Zeitangaben bleiben unverändert.
+        Bei Ablehnung bleibt die bestehende Buchung unverändert.
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/BuchungId"
@@ -257,6 +339,11 @@ paths:
               schema: { $ref: "#/components/schemas/Fehler" }
         "409":
           description: Neuer Zeitraum kollidiert mit anderer Buchung
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "422":
+          description: Buchungsdaten ungültig oder Buchungsregeln verletzt (UNGUELTIGE_DATEN)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Fehler" }
@@ -393,6 +480,15 @@ components:
         status:
           type: string
           enum: [AKTIV, GESPERRT]
+        sperrVon: { type: string, format: date-time, nullable: true }
+        sperrBis: { type: string, format: date-time, nullable: true }
+        sperrzeitraeume:
+          type: array
+          items:
+            type: object
+            properties:
+              von: { type: string, format: date-time, nullable: true }
+              bis: { type: string, format: date-time, nullable: true }
       required: [id, name, kapazitaet, status]
 
     RaumEingabe:
@@ -418,6 +514,7 @@ components:
         status:
           type: string
           enum: [GEPLANT, BESTAETIGT, STORNIERT, NICHT_ANGETRETEN]
+        zweck: { type: string, nullable: true }
       required: [id, raumId, nutzerId, von, bis, status]
 
     BuchungEingabe:
@@ -426,6 +523,7 @@ components:
         raumId: { type: string }
         von: { type: string, format: date-time }
         bis: { type: string, format: date-time }
+        zweck: { type: string, nullable: true }
       required: [raumId, von, bis]
 
     BuchungAenderung:
@@ -478,5 +576,5 @@ components:
 ## Offene Punkte für euch
 
 - **Buchungskern-Endpunkte prüfen**: Sobald ihr `Buchungskern` auf Klassenebene entwerft (analog zu Raumkatalog), gleicht ab, ob Methodennamen/-signaturen zu den hier angenommenen Endpunkten passen — insbesondere Serienbuchungen und Konfliktpriorisierung sind hier noch nicht abgebildet.
-- **`DELETE /raeume/{raumId}` mit 409**: Bildet eure offene EC-2-Frage ab ("was passiert beim Löschen mit bestehenden Buchungen") — falls ihr das anders lösen wollt (z. B. Soft-Delete statt Fehler), muss der Vertrag angepasst werden.
+- **`DELETE /raeume/{raumId}` mit 403 (SP-92)**: Die bestehende Rolle ADMIN darf keine Raeume loeschen. Die fachliche und technische Administratorrolle sind noch getrennt zu spezifizieren.
 - **Login-Protokoll**: `/auth/login` ist bewusst allgemein gehalten, da SAML/OAuth/LDAP bei euch laut EC-4 noch nicht entschieden ist — bei SAML würde der Endpunkt anders aussehen (Redirect-Flow statt direktem POST mit Credentials).
