@@ -93,7 +93,7 @@ class RaumSperrungUndLoeschungTest {
     }
 
     @Test
-    @DisplayName("SP-27: Raum mit aktiven Buchungen darf nicht geloescht werden")
+    @DisplayName("SP-92: ADMIN darf Raum mit aktiven Buchungen nicht loeschen")
     void raumLoeschenMitAktivenBuchungenAbgelehnt() {
         Raum raum = raumKatalogService.raumAnlegen(
                 new RaumDaten("TEST-SP27", 20, List.of(),
@@ -106,7 +106,7 @@ class RaumSperrungUndLoeschungTest {
                 new BuchungDaten(raum.getId(), start, ende,
                         "SP-27"), student);
 
-        assertThrows(KonfliktFehler.class, () ->
+        assertThrows(BerechtigungsFehler.class, () ->
                 raumKatalogService.raumLoeschen(raum.getId(), admin));
 
         assertTrue(raumRepo.findeNachId(raum.getId()).isPresent());
@@ -118,8 +118,8 @@ class RaumSperrungUndLoeschungTest {
     }
 
     @Test
-    @DisplayName("SP-27: Raum nach Sperrung und Stornierung loeschbar")
-    void raumNachSperrungLoeschbar() {
+    @DisplayName("SP-92: ADMIN darf Raum mit stornierten Buchungen nicht loeschen")
+    void raumNachSperrungNichtLoeschbar() {
         Raum raum = raumKatalogService.raumAnlegen(
                 new RaumDaten("TEST-SP27", 20, List.of(),
                         "Seminarraum", null), admin);
@@ -137,25 +137,25 @@ class RaumSperrungUndLoeschungTest {
         assertEquals(BuchungStatus.STORNIERT,
                 buchungService.getBuchung(buchung.getId()).getStatus());
 
-        assertDoesNotThrow(() ->
+        assertThrows(BerechtigungsFehler.class, () ->
                 raumKatalogService.raumLoeschen(raum.getId(), admin));
 
-        assertTrue(raumRepo.findeNachId(raum.getId()).isEmpty());
+        assertTrue(raumRepo.findeNachId(raum.getId()).isPresent());
         assertEquals(BuchungStatus.STORNIERT,
                 buchungService.getBuchung(buchung.getId()).getStatus());
     }
 
     @Test
-    @DisplayName("SP-27: Raum ohne Buchungen kann geloescht werden")
-    void raumOhneBuchungenLoeschbar() {
+    @DisplayName("SP-92: ADMIN darf Raum ohne Buchungen nicht loeschen")
+    void raumOhneBuchungenNichtLoeschbar() {
         Raum raum = raumKatalogService.raumAnlegen(
                 new RaumDaten("TEST-SP27", 20, List.of(),
                         "Seminarraum", null), admin);
 
-        assertDoesNotThrow(() ->
+        assertThrows(BerechtigungsFehler.class, () ->
                 raumKatalogService.raumLoeschen(raum.getId(), admin));
 
-        assertTrue(raumRepo.findeNachId(raum.getId()).isEmpty());
+        assertTrue(raumRepo.findeNachId(raum.getId()).isPresent());
     }
 
     @Test
@@ -329,4 +329,41 @@ class RaumSperrungUndLoeschungTest {
         assertEquals(Set.of(genau.getId(), mehr.getId()),
                 Set.of(treffer.get(0).getId(), treffer.get(1).getId()));
     }
+
+    @Test
+    @DisplayName("SP-92: ADMIN darf Raum mit vergangenen Buchungen nicht loeschen")
+    void raumMitVergangenenBuchungenNichtLoeschbar() {
+        Raum raum = raumKatalogService.raumAnlegen(
+                new RaumDaten("TEST-SP92-VERGANGEN", 20, List.of(),
+                        "Seminarraum", null), admin);
+
+        Instant start = Instant.now().minus(2, ChronoUnit.DAYS);
+        Instant ende = start.plus(1, ChronoUnit.HOURS);
+
+        Buchung buchung = new Buchung(
+                "buchung-sp92-vergangen",
+                raum.getId(),
+                "n-stud",
+                start,
+                ende,
+                "SP-92 Vergangene Buchung");
+
+        buchungRepo.speichern(buchung);
+
+        assertTrue(ende.isBefore(Instant.now()));
+
+        assertThrows(BerechtigungsFehler.class, () ->
+                raumKatalogService.raumLoeschen(raum.getId(), admin));
+
+        assertTrue(raumRepo.findeNachId(raum.getId()).isPresent());
+
+        Buchung erhalten = buchungRepo.findeNachId(buchung.getId()).orElseThrow();
+
+        assertEquals(raum.getId(), erhalten.getRaumId());
+        assertEquals(start, erhalten.getVon());
+        assertEquals(ende, erhalten.getBis());
+        assertEquals(BuchungStatus.GEPLANT, erhalten.getStatus());
+        assertEquals("SP-92 Vergangene Buchung", erhalten.getZweck());
+    }
+
 }

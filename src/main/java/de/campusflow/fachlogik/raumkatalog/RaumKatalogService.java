@@ -8,8 +8,6 @@ import de.campusflow.fachlogik.zugangskontrolle.Aktion;
 import de.campusflow.fachlogik.zugangskontrolle.BerechtigungsPruefer;
 import de.campusflow.fachlogik.zugangskontrolle.Nutzer;
 import de.campusflow.datenhaltung.buchungskern.BuchungRepository;
-import de.campusflow.fachlogik.buchungskern.BuchungStatus;
-import de.campusflow.fachlogik.gemeinsam.KonfliktFehler;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -115,30 +113,10 @@ public class RaumKatalogService {
         return raeume;
     }
 
-    /** OpenAPI DELETE /raeume/{raumId}: Raum nur ohne aktive Buchungen loeschen. */
+    /** SP-92: Das Loeschen von Raeumen ist nicht erlaubt. */
     public void raumLoeschen(String raumId, Nutzer nutzer) {
-        if (!berechtigungsPruefer.darf(nutzer, Aktion.RAUM_ANLEGEN)) {
-            throw new BerechtigungsFehler("Keine Berechtigung zum Loeschen eines Raums");
-        }
-        Raum raum = raumRepository.findeNachId(raumId)
-                .orElseThrow(() -> new NichtGefundenFehler("Raum nicht gefunden: " + raumId));
-        // SP-27: Loeschen bei aktiven Buchungen verhindern.
-        Instant jetzt = Instant.now();
-
-        boolean aktiveBuchungen = buchungRepository
-                .findeNachRaum(raumId)
-                .stream()
-                .anyMatch(b -> b.getStatus() == BuchungStatus.GEPLANT
-                        && b.getBis().isAfter(jetzt));
-
-        if (aktiveBuchungen) {
-            throw new KonfliktFehler(
-                    "Raum kann aufgrund aktiver Buchungen nicht geloescht werden");
-        }
-
-        raumRepository.loeschen(raumId);
-        if (eventPublisher != null) {
-            eventPublisher.publishEvent(new RaumGeloeschtEvent(raumId));
-        }
+        throw new BerechtigungsFehler(
+                "Das Loeschen von Raeumen ist nicht erlaubt");
     }
+
 }
