@@ -243,6 +243,11 @@ paths:
     post:
       tags: [Buchungskern]
       summary: Buchung anlegen
+      description: >
+        Die Mindestbuchungsdauer beträgt 30 Minuten.
+        Der Buchungsbeginn muss mindestens eine Stunde und
+        darf maximal sechs Kalendermonate in der Zukunft liegen.
+        Der Buchungshorizont wird in der Zeitzone Europe/Berlin berechnet.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -261,7 +266,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Fehler" }
         "422":
-          description: Buchungsdaten ungültig (z. B. Vorlauf-/Mengenlimit überschritten)
+          description: Buchungsdaten ungültig oder Buchungsregeln verletzt (UNGUELTIGE_DATEN)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Fehler" }
@@ -306,6 +311,13 @@ paths:
     patch:
       tags: [Buchungskern]
       summary: Buchung ändern (z. B. Zeitraum verschieben)
+      description: >
+        Die Mindestbuchungsdauer beträgt 30 Minuten.
+        Der Buchungsbeginn muss mindestens eine Stunde und
+        darf maximal sechs Kalendermonate in der Zukunft liegen.
+        Der Buchungshorizont wird in der Zeitzone Europe/Berlin berechnet.
+        Nicht angegebene Zeitangaben bleiben unverändert.
+        Bei Ablehnung bleibt die bestehende Buchung unverändert.
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/BuchungId"
@@ -327,6 +339,11 @@ paths:
               schema: { $ref: "#/components/schemas/Fehler" }
         "409":
           description: Neuer Zeitraum kollidiert mit anderer Buchung
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "422":
+          description: Buchungsdaten ungültig oder Buchungsregeln verletzt (UNGUELTIGE_DATEN)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Fehler" }
