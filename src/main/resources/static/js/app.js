@@ -399,9 +399,6 @@ function renderRooms(rooms) {
                   🔓
                 </button>
               ` : ''}
-              <button class="btn btn-secondary btn-sm" title="Löschen" onclick="confirmDeleteRoom('${room.id}', '${escapeHtml(room.name)}')">
-                🗑️
-              </button>
             ` : `
               <button class="btn btn-secondary btn-sm" title="Nur für Administratoren" onclick="triggerForbiddenDemo()">
                 🔒 Admin
