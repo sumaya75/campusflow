@@ -131,30 +131,23 @@ paths:
 
     delete:
       tags: [Raumkatalog]
-      summary: Raum löschen (RaumKatalogService.raumLoeschen)
+      summary: Raumloeschung unterbunden (SP-92)
+      description: >
+        Die Raumloeschung ist fuer die bestehende Rolle ADMIN
+        unabhaengig vom Buchungsstatus nicht erlaubt.
+        Raeume, Buchungen und Sperrzeiten bleiben unveraendert.
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/RaumId"
       responses:
-        "204":
-          description: Raum wurde gelöscht
         "403":
-          description: Berechtigung verweigert
+          description: Raumloeschung nicht erlaubt
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Fehler" }
-        "404":
-          description: Raum nicht gefunden
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Fehler" }
-        "409":
-          description: >
-            Raum kann nicht gelöscht werden, da noch aktive Buchungen bestehen
-            (offene EC-2-Frage, siehe Epic-Liste)
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Fehler" }
+              example:
+                code: BERECHTIGUNG_VERWEIGERT
+                nachricht: Das Loeschen von Raeumen ist nicht erlaubt
 
   # ---------- Buchungskern (EC-3) — Annahme, noch kein Klassenentwurf vorhanden ----------
 
@@ -478,5 +471,5 @@ components:
 ## Offene Punkte für euch
 
 - **Buchungskern-Endpunkte prüfen**: Sobald ihr `Buchungskern` auf Klassenebene entwerft (analog zu Raumkatalog), gleicht ab, ob Methodennamen/-signaturen zu den hier angenommenen Endpunkten passen — insbesondere Serienbuchungen und Konfliktpriorisierung sind hier noch nicht abgebildet.
-- **`DELETE /raeume/{raumId}` mit 409**: Bildet eure offene EC-2-Frage ab ("was passiert beim Löschen mit bestehenden Buchungen") — falls ihr das anders lösen wollt (z. B. Soft-Delete statt Fehler), muss der Vertrag angepasst werden.
+- **`DELETE /raeume/{raumId}` mit 403 (SP-92)**: Die bestehende Rolle ADMIN darf keine Raeume loeschen. Die fachliche und technische Administratorrolle sind noch getrennt zu spezifizieren.
 - **Login-Protokoll**: `/auth/login` ist bewusst allgemein gehalten, da SAML/OAuth/LDAP bei euch laut EC-4 noch nicht entschieden ist — bei SAML würde der Endpunkt anders aussehen (Redirect-Flow statt direktem POST mit Credentials).
