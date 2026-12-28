@@ -151,6 +151,64 @@ paths:
 
   # ---------- Buchungskern (EC-3) — Annahme, noch kein Klassenentwurf vorhanden ----------
 
+  /raeume/{raumId}/sperren:
+    post:
+      tags: [Raumkatalog]
+      summary: Raum sperren
+      description: >
+        Legt einen Sperrzeitraum fuer den Raum an.
+        Erfordert die Berechtigung RAUM_SPERREN.
+        Konfligierende Buchungen koennen storniert werden.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/RaumId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                von: { type: string, format: date-time }
+                bis: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Raum erfolgreich gesperrt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Raum" }
+        "401":
+          description: Ungueltige oder abgelaufene Sitzung
+        "403":
+          description: Keine Berechtigung
+        "404":
+          description: Raum nicht gefunden
+        "422":
+          description: Ungueltige Sperrdaten
+
+  /raeume/{raumId}/entsperren:
+    post:
+      tags: [Raumkatalog]
+      summary: Raum entsperren
+      description: >
+        Hebt die Sperrung des Raums auf.
+        Erfordert die Berechtigung RAUM_SPERREN.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/RaumId"
+      responses:
+        "200":
+          description: Raum erfolgreich entsperrt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Raum" }
+        "401":
+          description: Ungueltige oder abgelaufene Sitzung
+        "403":
+          description: Keine Berechtigung
+        "404":
+          description: Raum nicht gefunden
+
   /buchungen:
     get:
       tags: [Buchungskern]
@@ -207,6 +265,25 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Fehler" }
+
+  /buchungen/meine:
+    get:
+      tags: [Buchungskern]
+      summary: Eigene Buchungen auflisten
+      description: >
+        Gibt die Buchungen des angemeldeten Nutzers zurueck.
+        Die Nutzer-ID wird aus der Sitzung ermittelt.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Liste der eigenen Buchungen
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Buchung" }
+        "401":
+          description: Ungueltige oder abgelaufene Sitzung
 
   /buchungen/{buchungId}:
     get:
@@ -386,6 +463,15 @@ components:
         status:
           type: string
           enum: [AKTIV, GESPERRT]
+        sperrVon: { type: string, format: date-time, nullable: true }
+        sperrBis: { type: string, format: date-time, nullable: true }
+        sperrzeitraeume:
+          type: array
+          items:
+            type: object
+            properties:
+              von: { type: string, format: date-time, nullable: true }
+              bis: { type: string, format: date-time, nullable: true }
       required: [id, name, kapazitaet, status]
 
     RaumEingabe:
@@ -411,6 +497,7 @@ components:
         status:
           type: string
           enum: [GEPLANT, BESTAETIGT, STORNIERT, NICHT_ANGETRETEN]
+        zweck: { type: string, nullable: true }
       required: [id, raumId, nutzerId, von, bis, status]
 
     BuchungEingabe:
@@ -419,6 +506,7 @@ components:
         raumId: { type: string }
         von: { type: string, format: date-time }
         bis: { type: string, format: date-time }
+        zweck: { type: string, nullable: true }
       required: [raumId, von, bis]
 
     BuchungAenderung:

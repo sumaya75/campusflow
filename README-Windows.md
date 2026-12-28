@@ -2,7 +2,7 @@
 
 Diese Anleitung ist für Windows 10 und Windows 11 und setzt keine Vorkenntnisse voraus.
 CampusFlow ist eine Spring-Boot-Anwendung (Java). Backend und Weboberfläche starten zusammen.
-Eine Datenbank, Docker oder Node.js braucht es **nicht**, denn alle Daten liegen im Arbeitsspeicher.
+PostgreSQL wird für die persistente Datenhaltung benötigt. Docker und Node.js sind nicht erforderlich.
 
 ---
 
@@ -59,9 +59,9 @@ Auf dem Login-Screen gibt es Schnell-Login-Buttons:
 
 | Rolle | Uni-Kennung | Passwort | Rechte |
 |---|---|---|---|
-| Admin | `admin` | `admin` | Räume anlegen, sperren, löschen, Rollen verwalten |
-| Dozent | `dozent` | `pass` | Räume ansehen und buchen, eigene Buchungen ändern |
-| Studentin | `student` | `pass` | Räume ansehen und buchen |
+| Admin | `admin` | `admin` | Räume anlegen, bearbeiten, sperren und entsperren, Rollen verwalten |
+| Dozent | `dozent` | `pass` | Räume ansehen und buchen, eigene Buchungen ändern und stornieren |
+| Studentin | `student` | `pass` | Räume ansehen und buchen, eigene Buchungen ändern und stornieren |
 
 Kurzer Test nach dem Demo-Drehbuch der Gruppe:
 
@@ -80,8 +80,7 @@ curl -X POST http://localhost:8080/api/v1/auth/login -H "Content-Type: applicati
 
 Bequemer geht es mit **Postman** oder **Bruno**.
 
-> **Hinweis:** Alle Daten liegen nur im Arbeitsspeicher. Nach einem Neustart ist alles wieder auf dem Ausgangsstand.
-> Das ist gewollt und praktisch für Tests.
+> **Hinweis:** Im Live-Modus werden Räume, Buchungen und Sperrzeiten persistent in PostgreSQL gespeichert und bleiben nach einem Neustart erhalten.
 
 ---
 
