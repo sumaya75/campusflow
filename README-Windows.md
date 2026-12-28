@@ -2,7 +2,7 @@
 
 Diese Anleitung ist für Windows 10 und Windows 11 und setzt keine Vorkenntnisse voraus.
 CampusFlow ist eine Spring-Boot-Anwendung (Java). Backend und Weboberfläche starten zusammen.
-Eine Datenbank, Docker oder Node.js braucht es **nicht**, denn alle Daten liegen im Arbeitsspeicher.
+Für persistente Daten wird ein lokaler PostgreSQL-Server benötigt. Docker oder Node.js braucht es nicht.
 
 ---
 
@@ -11,6 +11,7 @@ Eine Datenbank, Docker oder Node.js braucht es **nicht**, denn alle Daten liegen
 | Was | Version | Woher |
 |---|---|---|
 | Java JDK | **17 oder neuer** (empfohlen: 21) | https://adoptium.net/de/temurin/releases/ |
+| PostgreSQL | **14 oder neuer**, lokal auf Port **5432** | https://www.postgresql.org/download/windows/ |
 | Internetverbindung | nur beim **ersten** Start | lädt Maven und Bibliotheken (ca. 100 MB) |
 | Browser | aktuell (Edge, Chrome, Firefox) | ist meist vorhanden |
 
@@ -40,6 +41,39 @@ Maven muss **nicht** installiert werden, das Projekt bringt den „Maven Wrapper
 
 ---
 
+### PostgreSQL einrichten
+
+1. PostgreSQL installieren, Port **5432** beibehalten und ein Passwort für den Administrator
+   `postgres` festlegen.
+2. Die **SQL Shell (psql)** öffnen. Server, Datenbank und Port mit Enter bestätigen; als
+   Benutzer `postgres` anmelden und das Installationspasswort eingeben.
+3. Rolle und Datenbank anlegen. `\password` fragt nach einem eigenen Passwort:
+   ```
+   CREATE ROLE campusflow LOGIN;
+   \password campusflow
+   CREATE DATABASE campusflow OWNER campusflow;
+   \q
+   ```
+   Falls Rolle oder Datenbank schon existieren, nicht erneut anlegen; das Passwort der Rolle
+   lässt sich mit `\password campusflow` setzen oder ändern.
+4. Verbindung wie die Anwendung testen:
+   ```
+   psql -h localhost -p 5432 -U campusflow -d campusflow
+   ```
+   Das eben gesetzte Passwort eingeben, wenn psql danach fragt.
+
+5. Im Projektordner eine lokale, nicht versionierte `application-local.properties` anlegen:
+   ```
+   DB_URL=jdbc:postgresql://localhost:5432/campusflow
+   DB_USERNAME=campusflow
+   DB_PASSWORD=DEIN_EIGENES_PASSWORT
+   ```
+   Das Passwort muss mit dem zuvor für PostgreSQL gesetzten Passwort übereinstimmen. Diese
+   Datei bleibt lokal und darf nicht ins Repository oder in die ZIP-Datei aufgenommen werden.
+
+Beim ersten Start erzeugt Hibernate die benötigten Tabellen im Schema `public` automatisch.
+Die Anwendung legt außerdem Demo-Räume an, sofern deren IDs noch nicht vorhanden sind.
+
 ## 3. Starten
 
 1. Im entpackten Ordner doppelt auf **`start.bat`** klicken.
@@ -54,6 +88,16 @@ Maven muss **nicht** installiert werden, das Projekt bringt den „Maven Wrapper
 ---
 
 ## 4. Ausprobieren (Smoke-Test)
+
+Nach `Started CampusFlowAnwendung` in PowerShell die Raumliste abrufen:
+
+```
+Invoke-RestMethod http://localhost:8080/api/v1/raeume
+```
+
+Eine erfolgreiche Antwort (beim ersten Start mit Demo-Räumen) bestätigt, dass die Anwendung
+eine Datenbankabfrage ausgeführt hat. Dieselbe Abfrage nach einem Anwendungsneustart wiederholen,
+um gespeicherte Daten zu prüfen.
 
 Auf dem Login-Screen gibt es Schnell-Login-Buttons:
 
@@ -80,8 +124,8 @@ curl -X POST http://localhost:8080/api/v1/auth/login -H "Content-Type: applicati
 
 Bequemer geht es mit **Postman** oder **Bruno**.
 
-> **Hinweis:** Alle Daten liegen nur im Arbeitsspeicher. Nach einem Neustart ist alles wieder auf dem Ausgangsstand.
-> Das ist gewollt und praktisch für Tests.
+> **Hinweis:** Raum- und Buchungsdaten werden in PostgreSQL gespeichert und bleiben nach einem
+> Neustart erhalten. Der Login-Schnelltest verwendet Demo-Nutzer.
 
 ---
 
@@ -108,6 +152,9 @@ Gestartet wird über die Klasse `de.campusflow.CampusFlowAnwendung`, dort `main`
 | `[FEHLER] Java wurde nicht gefunden` | JDK fehlt oder steht nicht im PATH | JDK installieren (Abschnitt 1), dabei „Add to PATH“ wählen, **neues** Fenster öffnen |
 | `CampusFlow braucht Java 17 oder neuer` | Altes Java (z. B. 8 oder 11) wird gefunden | Neues JDK installieren; `JAVA_HOME` auf das neue JDK setzen (Windows-Suche: „Umgebungsvariablen“) |
 | `JAVA_HOME environment variable is not defined correctly` | `JAVA_HOME` zeigt auf `...\bin` oder einen alten Ordner | `JAVA_HOME` auf den JDK-Ordner **ohne** `\bin` setzen, z. B. `C:\Program Files\Eclipse Adoptium\jdk-21...` |
+| `Connection refused` / PostgreSQL nicht erreichbar | PostgreSQL läuft nicht oder hört auf einem anderen Port | PostgreSQL-Dienst starten und `DB_URL` bzw. `application-local.properties` prüfen |
+| `password authentication failed` | Benutzername oder Passwort stimmt nicht | `DB_USERNAME` und `DB_PASSWORD` in `application-local.properties` prüfen; das PostgreSQL-Passwort bei Bedarf in psql mit `\password campusflow` neu setzen |
+| `database "campusflow" does not exist` | Datenbank wurde noch nicht angelegt | PostgreSQL einrichten (Abschnitt „PostgreSQL einrichten“) |
 | `[FEHLER] Port 8080 ist bereits belegt` | CampusFlow läuft schon oder ein anderes Programm nutzt 8080 | `stop.bat` ausführen **oder** auf anderem Port starten: In der Eingabeaufforderung im Projektordner `start.bat 8081` eingeben, dann http://localhost:8081 öffnen |
 | Erster Start bricht beim Download ab (`Invoke-WebRequest`, `Could not transfer artifact`, Zeitüberschreitung) | Keine Internetverbindung, WLAN-Anmeldeseite, Firmen-/Uni-Proxy | Anderes Netz versuchen (z. B. eduroam oder Handy-Hotspot), dann `start.bat` erneut ausführen |
 | Fenster geht sofort wieder zu | Start direkt aus dem ZIP | ZIP vollständig entpacken (Abschnitt 2) |
