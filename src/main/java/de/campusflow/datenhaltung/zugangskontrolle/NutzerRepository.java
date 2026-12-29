@@ -2,6 +2,7 @@ package de.campusflow.datenhaltung.zugangskontrolle;
 
 import de.campusflow.fachlogik.zugangskontrolle.Nutzer;
 import java.util.Optional;
+import java.util.List;
 
 /**
  * Repository-Schnittstelle, bewusst in der Datenhaltungsschicht definiert
@@ -12,5 +13,6 @@ import java.util.Optional;
 public interface NutzerRepository {
     Optional<Nutzer> findeNachUniKennung(String uniKennung);
     Optional<Nutzer> findeNachId(String nutzerId);
+    List<Nutzer> findeAlle();
     void speichern(Nutzer nutzer);
 }

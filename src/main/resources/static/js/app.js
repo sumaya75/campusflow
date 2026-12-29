@@ -750,40 +750,49 @@ async function loadUsersAndRoles() {
   const container = document.getElementById("roles-users-list");
   if (!container) return;
 
-  const db = getMockStorage();
-  const users = db.users;
+  container.textContent = "Nutzer werden geladen ...";
 
-  container.innerHTML = users.map(user => {
-    const currentRoles = (user.rollen || []).map(r => r.name);
-    const isAdmin = currentRoles.includes("ADMIN");
-    const isDocent = currentRoles.includes("DOZENT");
-    const isStudent = currentRoles.includes("STUDENT");
+  try {
+    const users = await window.api.getNutzerListe();
 
-    return `
+    container.innerHTML = users.map((user, index) => `
       <div style="background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
         <div>
           <div style="font-weight: 800; font-size: 1.05rem;">${escapeHtml(user.name)}</div>
-          <div style="font-size: 0.85rem; color: var(--text-muted); font-family: var(--font-mono);">Uni-Kennung: ${escapeHtml(user.uniKennung)}</div>
+          <div style="font-size: 0.85rem;">Uni-Kennung: ${escapeHtml(user.uniKennung)}</div>
           <div style="display: flex; gap: 0.35rem; margin-top: 0.5rem;">
             ${(user.rollen || []).map(r => `
-              <span class="tag-badge" style="background: var(--neon-cyan-bg); color: var(--neon-cyan-dark); font-weight: 700;">
-                ${r.name}
-              </span>
+              <span class="tag-badge">${escapeHtml(r.name)}</span>
             `).join("")}
           </div>
         </div>
 
-        <div style="display: flex; align-items: center; gap: 0.5rem;">
-          <button class="btn btn-secondary btn-sm" onclick="quickSwitchUser('${user.id}')">
-            Als dieser Nutzer agieren
-          </button>
-          <button class="btn btn-secondary btn-sm" onclick="openEditRolesModal('${user.id}')">
+        <div style="display: flex; gap: 0.5rem;">
+          ${window.api.mode !== "live" ? `
+            <button class="btn btn-secondary btn-sm" data-switch-user="${index}">
+              Als dieser Nutzer agieren
+            </button>
+          ` : ""}
+          <button class="btn btn-secondary btn-sm" data-edit-user="${index}">
             ⚙️ Rollen bearbeiten
           </button>
         </div>
       </div>
-    `;
-  }).join("");
+    `).join("");
+
+    container.querySelectorAll("[data-edit-user]").forEach(button => {
+      button.addEventListener("click", () =>
+        openEditRolesModal(users[Number(button.dataset.editUser)].id));
+    });
+
+    container.querySelectorAll("[data-switch-user]").forEach(button => {
+      button.addEventListener("click", () =>
+        quickSwitchUser(users[Number(button.dataset.switchUser)].id));
+    });
+  } catch (err) {
+    container.textContent = "Nutzer konnten nicht geladen werden.";
+    showToast("error", "Nutzerliste nicht verfügbar", err.nachricht || err.message, err.status);
+  }
 }
 
 // Uni-Login Submit (EC-14 / /api/v1/auth/login)
@@ -805,19 +814,23 @@ async function handleLoginSubmit(e) {
 }
 
 async function openEditRolesModal(userId) {
-  const db = getMockStorage();
-  const u = db.users.find(x => x.id === userId);
-  if (!u) return;
+  try {
+    const users = await window.api.getNutzerListe();
+    const u = users.find(x => x.id === userId);
+    if (!u) return;
 
-  document.getElementById("edit-roles-user-id").value = u.id;
-  document.getElementById("edit-roles-user-name").textContent = u.name;
+    document.getElementById("edit-roles-user-id").value = u.id;
+    document.getElementById("edit-roles-user-name").textContent = u.name;
 
-  const currentNames = (u.rollen || []).map(r => r.name);
-  document.getElementById("role-check-admin").checked = currentNames.includes("ADMIN");
-  document.getElementById("role-check-dozent").checked = currentNames.includes("DOZENT");
-  document.getElementById("role-check-student").checked = currentNames.includes("STUDENT");
+    const currentNames = (u.rollen || []).map(r => r.name);
+    document.getElementById("role-check-admin").checked = currentNames.includes("ADMIN");
+    document.getElementById("role-check-dozent").checked = currentNames.includes("DOZENT");
+    document.getElementById("role-check-student").checked = currentNames.includes("STUDENT");
 
-  openModal("modal-edit-roles");
+    openModal("modal-edit-roles");
+  } catch (err) {
+    showToast("error", "Rollen konnten nicht geladen werden", err.nachricht || err.message, err.status);
+  }
 }
 
 async function handleEditRolesSubmit(e) {
@@ -840,7 +853,7 @@ async function handleEditRolesSubmit(e) {
     loadUsersAndRoles();
     updateUserDisplay();
   } catch (err) {
-    showToast("error", "Rechtevergabe blockiert (403)", err.nachricht, err.status);
+    showToast("error", "Rollenänderung fehlgeschlagen", err.nachricht, err.status);
   }
 }
 

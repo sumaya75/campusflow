@@ -2,6 +2,7 @@ package de.campusflow.datenhaltung.zugangskontrolle;
 
 import de.campusflow.fachlogik.zugangskontrolle.Nutzer;
 import java.util.Optional;
+import java.util.List;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -35,6 +36,11 @@ public class PostgresNutzerRepository implements NutzerRepository {
     @Override
     public Optional<Nutzer> findeNachId(String nutzerId) {
         return jpaRepository.findById(nutzerId);
+    }
+
+    @Override
+    public List<Nutzer> findeAlle() {
+        return jpaRepository.findAll();
     }
 
     @Override

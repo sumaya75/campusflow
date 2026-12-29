@@ -855,6 +855,24 @@ class CampusFlowApiClient {
   /**
    * GET /api/v1/nutzer/{nutzerId}/rollen
    */
+  async getNutzerListe() {
+    if (this.mode === "live") {
+      const res = await fetch(`${this.baseUrl}/nutzer`, {
+        headers: this.getHeaders()
+      });
+      if (!res.ok) throw await this.handleError(res);
+      const users = await res.json();
+      return users.map(u => ({
+        ...u,
+        rollen: (u.rollen || []).map(r =>
+          typeof r === "string" ? { name: r } : r
+        )
+      }));
+    }
+
+    return getMockStorage().users;
+  }
+
   async getNutzerRollen(nutzerId) {
     if (this.mode === "live") {
       const res = await fetch(`${this.baseUrl}/nutzer/${encodeURIComponent(nutzerId)}/rollen`, {
@@ -879,14 +897,14 @@ class CampusFlowApiClient {
 
   /**
    * PUT /api/v1/nutzer/{nutzerId}/rollen
-   * Body: string[] (z. B. ["ADMIN", "DOZENT"])
+   * Body: { rollen: ["ADMIN", "DOZENT"] }
    */
   async updateNutzerRollen(nutzerId, roleNames) {
     if (this.mode === "live") {
       const res = await fetch(`${this.baseUrl}/nutzer/${encodeURIComponent(nutzerId)}/rollen`, {
         method: "PUT",
         headers: this.getHeaders(),
-        body: JSON.stringify(roleNames)
+        body: JSON.stringify({ rollen: roleNames })
       });
       if (!res.ok) throw await this.handleError(res);
       return await res.json();
