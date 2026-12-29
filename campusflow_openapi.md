@@ -392,6 +392,39 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Fehler" }
 
+  /nutzer:
+    get:
+      tags: [Zugangskontrolle]
+      summary: Registrierte Nutzer auflisten (nur Admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Liste registrierter Nutzer mit Rollen
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, uniKennung, rollen]
+                  properties:
+                    id: { type: string }
+                    name: { type: string }
+                    uniKennung: { type: string }
+                    rollen:
+                      type: array
+                      items: { type: string }
+        "401":
+          description: Authentifizierung erforderlich
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "403":
+          description: Berechtigung verweigert
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+
   /nutzer/{nutzerId}/rollen:
     get:
       tags: [Zugangskontrolle]
@@ -424,17 +457,28 @@ paths:
         content:
           application/json:
             schema:
-              type: array
-              items: { type: string }
-              description: Liste von Rollennamen
+              type: object
+              required: [rollen]
+              properties:
+                rollen:
+                  type: array
+                  items: { type: string }
+              example:
+                rollen: [ADMIN, DOZENT]
       responses:
         "200":
           description: Rollen wurden aktualisiert
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: "#/components/schemas/Rolle" }
+                type: object
+                required: [id, name, rollen]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+                  rollen:
+                    type: array
+                    items: { type: string }
         "403":
           description: Berechtigung verweigert (nur Admins dürfen Rollen vergeben)
           content:

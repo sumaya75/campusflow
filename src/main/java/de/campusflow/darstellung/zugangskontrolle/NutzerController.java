@@ -5,6 +5,7 @@ import de.campusflow.fachlogik.zugangskontrolle.Nutzer;
 import de.campusflow.fachlogik.zugangskontrolle.Rolle;
 import de.campusflow.fachlogik.zugangskontrolle.RollenVerwaltungService;
 import java.util.Set;
+import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,6 +20,14 @@ public class NutzerController {
     public NutzerController(RollenVerwaltungService rollenVerwaltungService, AktuellerNutzerAufloeser nutzerAufloeser) {
         this.rollenVerwaltungService = rollenVerwaltungService;
         this.nutzerAufloeser = nutzerAufloeser;
+    }
+
+    @GetMapping
+    public List<NutzerListenDto> nutzerAuflisten(
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        Nutzer nutzer = nutzerAufloeser.aufloesen(authHeader);
+        return rollenVerwaltungService.nutzerAuflisten(nutzer)
+                .stream().map(NutzerListenDto::von).toList();
     }
 
     @GetMapping("/{nutzerId}/rollen")

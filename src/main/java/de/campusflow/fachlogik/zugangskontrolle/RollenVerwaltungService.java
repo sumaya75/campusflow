@@ -4,6 +4,7 @@ import de.campusflow.datenhaltung.zugangskontrolle.NutzerRepository;
 import de.campusflow.fachlogik.gemeinsam.BerechtigungsFehler;
 import de.campusflow.fachlogik.gemeinsam.NichtGefundenFehler;
 import java.util.Set;
+import java.util.List;
 import org.springframework.stereotype.Service;
 
 /** EC-15 "Rollen verwalten". */
@@ -28,6 +29,13 @@ public class RollenVerwaltungService {
         nutzer.setRollen(neueRollen);
         nutzerRepository.speichern(nutzer);
         return nutzer;
+    }
+
+    public List<Nutzer> nutzerAuflisten(Nutzer ausfuehrenderNutzer) {
+        if (!berechtigungsPruefer.darf(ausfuehrenderNutzer, Aktion.ROLLEN_VERWALTEN)) {
+            throw new BerechtigungsFehler("Nur Admins duerfen Nutzer auflisten");
+        }
+        return nutzerRepository.findeAlle();
     }
 
     public Set<Rolle> rollenAbrufen(String nutzerId) {

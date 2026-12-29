@@ -21,4 +21,14 @@ record NutzerDto(String id, String name, List<String> rollen) {
     }
 }
 
+record NutzerListenDto(String id, String name, String uniKennung, List<String> rollen) {
+    public static NutzerListenDto von(Nutzer nutzer) {
+        return new NutzerListenDto(
+                nutzer.getId(),
+                nutzer.getName(),
+                nutzer.getUniKennung(),
+                nutzer.getRollen().stream().map(Rolle::getName).toList());
+    }
+}
+
 record RollenZuweisungDto(Set<String> rollen) {}
