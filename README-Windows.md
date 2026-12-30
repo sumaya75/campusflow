@@ -56,13 +56,14 @@ Maven muss **nicht** installiert werden, das Projekt bringt den „Maven Wrapper
    ```
    Falls Rolle oder Datenbank schon existieren, nicht erneut anlegen; das Passwort der Rolle
    lässt sich mit `\password campusflow` setzen oder ändern.
-4. Verbindung wie die Anwendung testen:
-   ```
-   psql -h localhost -p 5432 -U campusflow -d campusflow
-   ```
-   Das eben gesetzte Passwort eingeben, wenn psql danach fragt.
+4. Verbindung wie die Anwendung testen: Im Windows-Startmenü **„SQL Shell (psql)“**
+   öffnen. Server und Port mit Enter bestätigen. Bei **Database** und **Username** jeweils
+   `campusflow` eingeben und anschließend das eben gesetzte Passwort eingeben.
 
 5. Im Projektordner eine lokale, nicht versionierte `application-local.properties` anlegen:
+   Die Datei im Editor über **Datei → Speichern unter…** speichern. Bei **Dateityp**
+   **„Alle Dateien (*.*)“** auswählen, sonst hängt Windows möglicherweise `.txt` an den
+   Dateinamen an.
    ```
    DB_URL=jdbc:postgresql://localhost:5432/campusflow
    DB_USERNAME=campusflow
