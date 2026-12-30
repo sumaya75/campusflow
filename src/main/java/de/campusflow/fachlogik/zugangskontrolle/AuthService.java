@@ -8,15 +8,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
  * EC-14 "Login mit Uni-Account".
- * Platzhalter-Implementierung: prueft aktuell nur gegen die im
- * NutzerRepository hinterlegte uniKennung, OHNE echtes Passwort/SSO --
- * das eigentliche Login-Protokoll ist laut EC-4 noch offen (SAML/OAuth/LDAP).
- * Sobald das entschieden ist, wird hier nur die pruefeZugangsdaten-Methode
- * ausgetauscht, der Rest (Tokenausgabe) bleibt gleich.
+ * Prueft Uni-Kennung und Passwort gegen den im NutzerRepository
+ * gespeicherten BCrypt-Hash (SP-21, B-01). Das endgueltige Uni-Login-Protokoll
+ * (SAML/OAuth/LDAP) ist laut EC-4 weiterhin offen; bis dahin gilt diese
+ * lokale Passwortpruefung. Ein falsches Passwort fuehrt zu 401.
  *
  * Ein fehlgeschlagener Login ist ein Authentifizierungsproblem (401), keine
  * Berechtigungsfrage (403) -- daher AuthentifizierungsFehler statt
@@ -28,18 +28,22 @@ public class AuthService {
     private static final long TOKEN_GUELTIGKEIT_STUNDEN = 8;
 
     private final NutzerRepository nutzerRepository;
+    private final PasswordEncoder passwordEncoder;
     private final Map<String, TokenEintrag> tokenSpeicher = new ConcurrentHashMap<>();
 
-    public AuthService(NutzerRepository nutzerRepository) {
+    public AuthService(NutzerRepository nutzerRepository, PasswordEncoder passwordEncoder) {
         this.nutzerRepository = nutzerRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public LoginErgebnis login(String uniKennung, String credential) {
         Nutzer nutzer = nutzerRepository.findeNachUniKennung(uniKennung)
                 .orElseThrow(() -> new AuthentifizierungsFehler("Login fehlgeschlagen"));
 
-        // TODO: echte Pruefung sobald Uni-Login-Protokoll feststeht (EC-4)
-        if (credential == null || credential.isBlank()) {
+        // SP-21: Passwort gegen den gespeicherten Hash pruefen
+        String hash = nutzer.getPasswortHash();
+        if (credential == null || credential.isBlank() || hash == null
+                || !passwordEncoder.matches(credential, hash)) {
             throw new AuthentifizierungsFehler("Login fehlgeschlagen");
         }
 

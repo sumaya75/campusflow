@@ -23,6 +23,10 @@ public class Nutzer {
     private String uniKennung;
     private String name;
 
+    /** SP-21: Passwort nur als BCrypt-Hash, nie im Klartext. */
+    @Column(name = "passwort_hash")
+    private String passwortHash;
+
     @Transient
     private Set<Rolle> rollen;
 
@@ -54,6 +58,14 @@ public class Nutzer {
 
     public String getName() {
         return name;
+    }
+
+    public String getPasswortHash() {
+        return passwortHash;
+    }
+
+    public void setPasswortHash(String passwortHash) {
+        this.passwortHash = passwortHash;
     }
 
     public Set<Rolle> getRollen() {
