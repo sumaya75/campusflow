@@ -24,10 +24,15 @@ public class BuchungController {
         this.nutzerAufloeser = nutzerAufloeser;
     }
 
-    /** OpenAPI-konforme Buchungsliste mit optionalen Filtern (EC-3). */
+    /**
+     * OpenAPI-konforme Buchungsliste mit optionalen Filtern (EC-3).
+     * SP-28/SP-40: nur fuer angemeldete Nutzer, sonst 401 ohne Daten.
+     */
     @GetMapping
     public List<BuchungDto> buchungenAuflisten(@RequestParam(required = false) String raumId,
-                                               @RequestParam(required = false) String nutzerId) {
+                                               @RequestParam(required = false) String nutzerId,
+                                               @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        nutzerAufloeser.aufloesen(authHeader);
         return buchungService.getAlleBuchungen().stream()
                 .filter(b -> raumId == null || b.getRaumId().equals(raumId))
                 .filter(b -> nutzerId == null || b.getNutzerId().equals(nutzerId))
@@ -36,20 +41,23 @@ public class BuchungController {
 
     /** EC-11 Akzeptanzkriterium "persoenliche Uebersicht" -- daher an den angemeldeten Nutzer gebunden statt an einen Query-Parameter. */
     @GetMapping("/meine")
-    public List<BuchungDto> meineBuchungen(@RequestHeader("Authorization") String authHeader) {
+    public List<BuchungDto> meineBuchungen(@RequestHeader(value = "Authorization", required = false) String authHeader) {
         Nutzer nutzer = nutzerAufloeser.aufloesen(authHeader);
         return buchungService.getBuchungenFuerNutzer(nutzer).stream().map(BuchungDto::von).toList();
     }
 
+    /** SP-28/SP-40: Einzelabruf nur fuer angemeldete Nutzer, sonst 401 ohne Daten. */
     @GetMapping("/{buchungId}")
-    public BuchungDto buchungAbrufen(@PathVariable String buchungId) {
+    public BuchungDto buchungAbrufen(@PathVariable String buchungId,
+                                     @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        nutzerAufloeser.aufloesen(authHeader);
         return BuchungDto.von(buchungService.getBuchung(buchungId));
     }
 
     /** EC-11 (Buchung anlegen) inkl. EC-12 (Konfliktpruefung, wirft 409) und EC-13 (Bestaetigung wird ausgeloest). */
     @PostMapping
     public ResponseEntity<BuchungDto> buchungAnlegen(@RequestBody BuchungEingabeDto eingabe,
-                                                      @RequestHeader("Authorization") String authHeader) {
+                                                      @RequestHeader(value = "Authorization", required = false) String authHeader) {
         Nutzer nutzer = nutzerAufloeser.aufloesen(authHeader);
         BuchungDaten daten = new BuchungDaten(eingabe.raumId(), eingabe.von(), eingabe.bis(), eingabe.zweck());
         Buchung buchung = buchungService.buchungAnlegen(daten, nutzer);
@@ -60,7 +68,7 @@ public class BuchungController {
     @PatchMapping("/{buchungId}")
     public BuchungDto buchungAendern(@PathVariable String buchungId,
                                       @RequestBody BuchungAenderungDto aenderung,
-                                      @RequestHeader("Authorization") String authHeader) {
+                                      @RequestHeader(value = "Authorization", required = false) String authHeader) {
         Nutzer nutzer = nutzerAufloeser.aufloesen(authHeader);
         Buchung buchung = buchungService.buchungAendern(
                 buchungId, new BuchungAenderung(aenderung.von(), aenderung.bis()), nutzer);
@@ -70,7 +78,7 @@ public class BuchungController {
     /** Buchung stornieren -- 204 bei Erfolg, 403 falls nicht die eigene Buchung, 404 falls unbekannt. */
     @DeleteMapping("/{buchungId}")
     public ResponseEntity<Void> buchungStornieren(@PathVariable String buchungId,
-                                                   @RequestHeader("Authorization") String authHeader) {
+                                                   @RequestHeader(value = "Authorization", required = false) String authHeader) {
         Nutzer nutzer = nutzerAufloeser.aufloesen(authHeader);
         buchungService.buchungStornieren(buchungId, nutzer);
         return ResponseEntity.noContent().build();
