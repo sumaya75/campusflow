@@ -123,8 +123,9 @@ function checkAuthGateState() {
     updateUserDisplay();
     loadRooms();
     loadBookings();
-    loadUsersAndRoles();
   }
+
+  loadUsersAndRoles();
 }
 
 async function handleGateLogin(e) {
@@ -750,10 +751,29 @@ async function loadUsersAndRoles() {
   const container = document.getElementById("roles-users-list");
   if (!container) return;
 
+  const user = window.api.currentUser;
+  const isAdmin = () => (window.api.currentUser?.rollen || []).some(
+    role => (typeof role === "string" ? role : role?.name) === "ADMIN"
+  );
+
+  if (!isAdmin()) {
+    container.textContent = user
+      ? "Die Nutzerliste ist nur für Administratoren verfügbar."
+      : "";
+    return;
+  }
+
+  const token = window.api.token;
+  const sessionStillActive = () =>
+    window.api.currentUser === user &&
+    window.api.token === token &&
+    isAdmin();
+
   container.textContent = "Nutzer werden geladen ...";
 
   try {
     const users = await window.api.getNutzerListe();
+    if (!sessionStillActive()) return;
 
     container.innerHTML = users.map((user, index) => `
       <div style="background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
@@ -790,6 +810,7 @@ async function loadUsersAndRoles() {
         quickSwitchUser(users[Number(button.dataset.switchUser)].id));
     });
   } catch (err) {
+    if (!sessionStillActive()) return;
     container.textContent = "Nutzer konnten nicht geladen werden.";
     showToast("error", "Nutzerliste nicht verfügbar", err.nachricht || err.message, err.status);
   }
@@ -808,6 +829,7 @@ async function handleLoginSubmit(e) {
     showToast("success", "Login erfolgreich!", `Angemeldet als ${resp.user?.name}. JWT Token empfangen.`, 200);
     loadRooms();
     loadBookings();
+    loadUsersAndRoles();
   } catch (err) {
     showToast("error", "Login fehlgeschlagen (401)", err.nachricht, err.status);
   }
