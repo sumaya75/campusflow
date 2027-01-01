@@ -13,7 +13,7 @@ CampusFlow ist eine Anwendung zur Verwaltung und Buchung von Campus-Räumen.
 
 ## Starten
 
-- Windows: Doppelklick auf `start.bat` (Details in `README-Windows.md`)
+- Windows: Schritt-für-Schritt-Anleitung in **`STARTANLEITUNG.md`** (Datenbank einrichten, Starten, Probleme)
 - macOS/Linux: `./mvnw spring-boot:run`
 
 Danach im Browser: http://localhost:8080
@@ -30,8 +30,10 @@ Beim ersten Start werden die fünf Demo-Räume in PostgreSQL angelegt. Bereits v
 
 https://github.com/sumaya75/campusflow
 
-## Team – Nordlicht Software
+## Entwicklung
 
-- Audrey Stephanie Tassi Yamejeu
-- Najiba Sulaimankhel
-- Sumaya Mohamed
+- Ursprünglicher Prototyp (MVP): Nordlicht Software (externes Team, nicht mehr verfügbar)
+- Übernahme und Weiterentwicklung zum MMP (ab 28.11.2026): Team NAS
+  - Audrey Stephanie Tassi Yamejeu
+  - Najiba Sulaimankhel
+  - Sumaya Mohamed
