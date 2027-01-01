@@ -1,5 +1,9 @@
 # CampusFlow unter Windows starten
 
+> **Maßgeblich ist die `STARTANLEITUNG.md`** (SP-43). Sie enthält zusätzlich: Datenbank-Eigentümer korrigieren,
+> Datenbankverbindung prüfen, Speicherort der Daten und das sichere Zurücksetzen der Testdatenbank.
+> Diese Datei bleibt als Kurzfassung erhalten.
+
 Diese Anleitung ist für Windows 10 und Windows 11 und setzt keine Vorkenntnisse voraus.
 CampusFlow ist eine Spring-Boot-Anwendung (Java). Backend und Weboberfläche starten zusammen.
 PostgreSQL wird für die persistente Datenhaltung benötigt. Docker und Node.js sind nicht erforderlich.
